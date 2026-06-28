@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import BMILogo from "../assets/logo.jpg"
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import BMILogo from "../assets/logo.jpg";
 import {
   FiFileText,
   FiClipboard,
@@ -15,8 +15,8 @@ import {
   FiDownload,
   FiEye,
   FiCheckCircle,
-  FiXCircle
-} from 'react-icons/fi';
+  FiXCircle,
+} from "react-icons/fi";
 import {
   Modal,
   ModalDialog,
@@ -30,75 +30,77 @@ import {
   CssVarsProvider,
   CssBaseline,
   Snackbar,
-  IconButton
-} from '@mui/joy';
+  IconButton,
+} from "@mui/joy";
+import axios from "axios";
 
 const MainPanel = ({ setIsLoggedIn }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
   const [showBotModal, setShowBotModal] = useState(false);
   const [showSuccessAlert, setShowSuccessAlert] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [messengerId, setMessengerId] = useState('');
-  const [botError, setBotError] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [messengerId, setMessengerId] = useState("");
+  const [botError, setBotError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
-
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const [fullName, changeFullName] = useState("");
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     setIsLoggedIn(false);
-    navigate('/', { replace: true });
+    navigate("/", { replace: true });
   };
 
   const services = [
     {
-      id: 'payslip',
-      title: 'فیش حقوقی',
+      id: "payslip",
+      title: "فیش حقوقی",
       icon: FiFileText,
-      color: 'from-blue-500 to-blue-600',
-      bgColor: 'bg-blue-50',
-      iconColor: 'text-blue-600',
-      description: 'مشاهده و دانلود فیش حقوقی ماهانه'
+      color: "from-blue-500 to-blue-600",
+      bgColor: "bg-blue-50",
+      iconColor: "text-blue-600",
+      description: "مشاهده و دانلود فیش حقوقی ماهانه",
     },
     {
-      id: 'administrative-rules',  // ← Changed
-      title: 'احکام اداری',        // ← Changed
+      id: "administrative-rules", // ← Changed
+      title: "احکام اداری", // ← Changed
       icon: FiClipboard,
-      color: 'from-green-500 to-green-600',
-      bgColor: 'bg-green-50',
-      iconColor: 'text-green-600',
-      description: 'مشاهده احکام اداری و بازنشستگی'
+      color: "from-green-500 to-green-600",
+      bgColor: "bg-green-50",
+      iconColor: "text-green-600",
+      description: "مشاهده احکام اداری و بازنشستگی",
     },
     {
-      id: 'pension',
-      title: 'مستمری',
+      id: "pension",
+      title: "مستمری",
       icon: FiDollarSign,
-      color: 'from-purple-500 to-purple-600',
-      bgColor: 'bg-purple-50',
-      iconColor: 'text-purple-600',
-      description: 'اطلاعات مستمری و پرداختی‌ها'
+      color: "from-purple-500 to-purple-600",
+      bgColor: "bg-purple-50",
+      iconColor: "text-purple-600",
+      description: "اطلاعات مستمری و پرداختی‌ها",
     },
     {
-      id: 'robot',
-      title: 'فعال‌سازی ربات بله',
+      id: "robot",
+      title: "فعال‌سازی ربات بله",
       icon: FiMessageCircle,
-      color: 'from-orange-500 to-orange-600',
-      bgColor: 'bg-orange-50',
-      iconColor: 'text-orange-600',
-      description: 'فعال‌سازی و تنظیمات ربات بله'
-    }
+      color: "from-orange-500 to-orange-600",
+      bgColor: "bg-orange-50",
+      iconColor: "text-orange-600",
+      description: "فعال‌سازی و تنظیمات ربات بله",
+    },
   ];
 
   const handleServiceClick = (service) => {
-    if (service.id === 'robot') {
+    if (service.id === "robot") {
       setShowBotModal(true);
-    } else if (service.id === 'payslip') {
-      navigate('/payslip');
-    } else if (service.id === 'administrative-rules') {  // ← Changed
-      navigate('/administrative-rules');                   // ← Changed
+    } else if (service.id === "payslip") {
+      navigate("/payslip");
+    } else if (service.id === "administrative-rules") {
+      // ← Changed
+      navigate("/administrative-rules"); // ← Changed
     } else {
       setSelectedService(service);
     }
@@ -106,15 +108,15 @@ const MainPanel = ({ setIsLoggedIn }) => {
 
   const handleBotSubmit = (e) => {
     e.preventDefault();
-    setBotError('');
+    setBotError("");
 
     if (!phoneNumber || !messengerId) {
-      setBotError('لطفاً تمام فیلدها را پر کنید');
+      setBotError("لطفاً تمام فیلدها را پر کنید");
       return;
     }
 
     if (!phoneNumber.match(/^09\d{9}$/)) {
-      setBotError('شماره موبایل معتبر نیست');
+      setBotError("شماره موبایل معتبر نیست");
       return;
     }
 
@@ -124,8 +126,8 @@ const MainPanel = ({ setIsLoggedIn }) => {
       setIsSubmitting(false);
       setShowBotModal(false);
       setShowSuccessAlert(true);
-      setPhoneNumber('');
-      setMessengerId('');
+      setPhoneNumber("");
+      setMessengerId("");
 
       setTimeout(() => {
         setShowSuccessAlert(false);
@@ -135,22 +137,48 @@ const MainPanel = ({ setIsLoggedIn }) => {
 
   const closeModal = () => {
     setShowBotModal(false);
-    setPhoneNumber('');
-    setMessengerId('');
-    setBotError('');
+    setPhoneNumber("");
+    setMessengerId("");
+    setBotError("");
   };
+
+  function get_user_data(token) {
+    axios.get("http://192.168.5.95:8080/api/v1/users/me", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        },
+      })
+      .then((res) => {
+        changeFullName(res.data.firstName + " " + res.data.lastName);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch user info:", err);
+      });
+  }
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    get_user_data(token);
+  }, []);
 
   return (
     <CssVarsProvider>
       <CssBaseline />
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50" dir="rtl" style={{ fontFamily: 'Vazir, Vazirmatn, sans-serif' }}>
-
+      <div
+        className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50"
+        dir="rtl"
+        style={{ fontFamily: "Vazir, Vazirmatn, sans-serif" }}
+      >
         {/* Success Snackbar */}
         <Snackbar
           open={showSuccessAlert}
           autoHideDuration={3000}
           onClose={() => setShowSuccessAlert(false)}
-          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+          anchorOrigin={{ vertical: "top", horizontal: "center" }}
           sx={{ mt: 2 }}
         >
           <Alert
@@ -169,11 +197,11 @@ const MainPanel = ({ setIsLoggedIn }) => {
             }
             sx={{
               minWidth: 300,
-              borderRadius: '12px',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.1)',
-              fontSize: '14px',
+              borderRadius: "12px",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.1)",
+              fontSize: "14px",
               fontWeight: 500,
-              fontFamily: 'Vazir, Vazirmatn, sans-serif',
+              fontFamily: "Vazir, Vazirmatn, sans-serif",
             }}
           >
             ربات بله با موفقیت فعال‌سازی شد
@@ -181,32 +209,29 @@ const MainPanel = ({ setIsLoggedIn }) => {
         </Snackbar>
 
         {/* Bot Activation Modal */}
-        <Modal
-          open={showBotModal}
-          onClose={closeModal}
-        >
+        <Modal open={showBotModal} onClose={closeModal}>
           <ModalDialog
             variant="outlined"
             role="alertdialog"
             sx={{
               maxWidth: 420,
-              width: '100%',
-              borderRadius: '16px',
-              boxShadow: '0 25px 50px rgba(0,0,0,0.1)',
+              width: "100%",
+              borderRadius: "16px",
+              boxShadow: "0 25px 50px rgba(0,0,0,0.1)",
               padding: 0,
-              overflow: 'hidden',
-              fontFamily: 'Vazir, Vazirmatn, sans-serif',
+              overflow: "hidden",
+              fontFamily: "Vazir, Vazirmatn, sans-serif",
             }}
           >
             {/* Header */}
             <Box
               sx={{
-                background: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
-                color: 'white',
+                background: "linear-gradient(135deg, #F97316 0%, #EA580C 100%)",
+                color: "white",
                 px: 2.5,
                 py: 2,
-                display: 'flex',
-                alignItems: 'center',
+                display: "flex",
+                alignItems: "center",
                 gap: 1.5,
               }}
             >
@@ -215,9 +240,9 @@ const MainPanel = ({ setIsLoggedIn }) => {
                 level="title-md"
                 sx={{
                   flex: 1,
-                  fontWeight: 'bold',
-                  color: 'white',
-                  fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                  fontWeight: "bold",
+                  color: "white",
+                  fontFamily: "Vazir, Vazirmatn, sans-serif",
                 }}
               >
                 فعال‌سازی ربات بله
@@ -225,33 +250,36 @@ const MainPanel = ({ setIsLoggedIn }) => {
               <ModalClose
                 variant="plain"
                 sx={{
-                  color: 'white',
-                  '&:hover': {
-                    color: '#FED7AA',
-                    background: 'rgba(255,255,255,0.1)'
-                  }
+                  color: "white",
+                  "&:hover": {
+                    color: "#FED7AA",
+                    background: "rgba(255,255,255,0.1)",
+                  },
                 }}
               />
             </Box>
 
             {/* Content */}
-            <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box
+              sx={{ p: 3, display: "flex", flexDirection: "column", gap: 2 }}
+            >
               {/* Info Alert */}
               <Alert
                 variant="soft"
                 color="neutral"
                 startDecorator={<FiMessageCircle />}
                 sx={{
-                  borderRadius: '12px',
-                  fontSize: '13px',
-                  fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                  borderRadius: "12px",
+                  fontSize: "13px",
+                  fontFamily: "Vazir, Vazirmatn, sans-serif",
                 }}
               >
-                با فعال‌سازی ربات بله، اطلاعیه‌ها و فیش‌های حقوقی از طریق پیام‌رسان بله برای شما ارسال خواهد شد.
+                با فعال‌سازی ربات بله، اطلاعیه‌ها و فیش‌های حقوقی از طریق
+                پیام‌رسان بله برای شما ارسال خواهد شد.
               </Alert>
 
               <form onSubmit={handleBotSubmit}>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   {/* Phone Number */}
                   <Box>
                     <Typography
@@ -259,7 +287,7 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       sx={{
                         mb: 0.5,
                         fontWeight: 500,
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
                       }}
                     >
                       شماره موبایل
@@ -271,26 +299,26 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       dir="ltr"
                       size="md"
                       sx={{
-                        borderRadius: '12px',
-                        backgroundColor: '#F9FAFB',
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
-                        '& input': {
-                          textAlign: 'left',
-                          direction: 'ltr',
-                          fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                        borderRadius: "12px",
+                        backgroundColor: "#F9FAFB",
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
+                        "& input": {
+                          textAlign: "left",
+                          direction: "ltr",
+                          fontFamily: "Vazir, Vazirmatn, sans-serif",
                         },
-                        '&:hover': {
-                          borderColor: '#F97316',
+                        "&:hover": {
+                          borderColor: "#F97316",
                         },
-                        '&.Mui-focused': {
-                          borderColor: '#F97316',
-                          boxShadow: '0 0 0 2px rgba(249, 115, 22, 0.2)',
-                        }
+                        "&.Mui-focused": {
+                          borderColor: "#F97316",
+                          boxShadow: "0 0 0 2px rgba(249, 115, 22, 0.2)",
+                        },
                       }}
                       slotProps={{
                         input: {
                           maxLength: 11,
-                        }
+                        },
                       }}
                     />
                   </Box>
@@ -302,7 +330,7 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       sx={{
                         mb: 0.5,
                         fontWeight: 500,
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
                       }}
                     >
                       شناسه کاربری پیام‌رسان بله
@@ -314,21 +342,21 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       dir="ltr"
                       size="md"
                       sx={{
-                        borderRadius: '12px',
-                        backgroundColor: '#F9FAFB',
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
-                        '& input': {
-                          textAlign: 'left',
-                          direction: 'ltr',
-                          fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                        borderRadius: "12px",
+                        backgroundColor: "#F9FAFB",
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
+                        "& input": {
+                          textAlign: "left",
+                          direction: "ltr",
+                          fontFamily: "Vazir, Vazirmatn, sans-serif",
                         },
-                        '&:hover': {
-                          borderColor: '#F97316',
+                        "&:hover": {
+                          borderColor: "#F97316",
                         },
-                        '&.Mui-focused': {
-                          borderColor: '#F97316',
-                          boxShadow: '0 0 0 2px rgba(249, 115, 22, 0.2)',
-                        }
+                        "&.Mui-focused": {
+                          borderColor: "#F97316",
+                          boxShadow: "0 0 0 2px rgba(249, 115, 22, 0.2)",
+                        },
                       }}
                     />
                   </Box>
@@ -339,9 +367,9 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       variant="soft"
                       color="danger"
                       sx={{
-                        borderRadius: '12px',
-                        fontSize: '13px',
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                        borderRadius: "12px",
+                        fontSize: "13px",
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
                       }}
                     >
                       {botError}
@@ -349,18 +377,18 @@ const MainPanel = ({ setIsLoggedIn }) => {
                   )}
 
                   {/* Actions */}
-                  <Box sx={{ display: 'flex', gap: 1.5, mt: 1 }}>
+                  <Box sx={{ display: "flex", gap: 1.5, mt: 1 }}>
                     <Button
                       variant="plain"
                       color="neutral"
                       onClick={closeModal}
                       sx={{
                         flex: 1,
-                        borderRadius: '12px',
+                        borderRadius: "12px",
                         py: 1.2,
-                        fontSize: '14px',
+                        fontSize: "14px",
                         fontWeight: 500,
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
                       }}
                     >
                       انصراف
@@ -380,18 +408,20 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       }
                       sx={{
                         flex: 1,
-                        borderRadius: '12px',
+                        borderRadius: "12px",
                         py: 1.2,
-                        fontSize: '14px',
-                        fontWeight: 'bold',
-                        fontFamily: 'Vazir, Vazirmatn, sans-serif',
-                        background: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
-                        '&:hover': {
-                          background: 'linear-gradient(135deg, #EA580C 0%, #C2410C 100%)',
+                        fontSize: "14px",
+                        fontWeight: "bold",
+                        fontFamily: "Vazir, Vazirmatn, sans-serif",
+                        background:
+                          "linear-gradient(135deg, #F97316 0%, #EA580C 100%)",
+                        "&:hover": {
+                          background:
+                            "linear-gradient(135deg, #EA580C 0%, #C2410C 100%)",
                         },
                       }}
                     >
-                      {isSubmitting ? 'در حال فعال‌سازی...' : 'فعال‌سازی'}
+                      {isSubmitting ? "در حال فعال‌سازی..." : "فعال‌سازی"}
                     </Button>
                   </Box>
                 </Box>
@@ -404,21 +434,20 @@ const MainPanel = ({ setIsLoggedIn }) => {
         <header className="bg-white shadow-md sticky top-0 z-40">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
             <div className="flex justify-between items-center h-14 sm:h-16">
-
               {/* Logo and Title */}
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className="flex-shrink-0">
                   <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-orange-400 to-orange-600 rounded-lg flex items-center justify-center ">
-                    <img
-                      src={BMILogo}
-                      alt="BMI"
-                      className=" "
-                    />
+                    <img src={BMILogo} alt="BMI" className=" " />
                   </div>
                 </div>
                 <div className="leading-tight" style={{ fontFamily: "Vazir" }}>
-                  <h1 className="text-sm sm:text-base font-bold text-gray-900">پنل بازنشستگان</h1>
-                  <p className="text-xs text-gray-500 hidden sm:block">بانک ملی ایران</p>
+                  <h1 className="text-sm sm:text-base font-bold text-gray-900">
+                    پنل بازنشستگان
+                  </h1>
+                  <p className="text-xs text-gray-500 hidden sm:block">
+                    بانک ملی ایران
+                  </p>
                 </div>
               </div>
 
@@ -431,8 +460,12 @@ const MainPanel = ({ setIsLoggedIn }) => {
 
                 <div className="flex items-center gap-2">
                   <div className="text-right leading-tight">
-                    <p className="text-xs font-medium text-gray-900">خوش آمدید</p>
-                    <p className="text-xs text-gray-500">{user.username || 'کاربر'}</p>
+                    <p className="text-xs font-medium text-gray-900">
+                      خوش آمدید
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {fullName || "کاربر"}
+                    </p>
                   </div>
                   <div className="w-8 h-8 sm:w-9 sm:h-9 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
                     <FiUser className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
@@ -453,7 +486,11 @@ const MainPanel = ({ setIsLoggedIn }) => {
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 className="md:hidden p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100"
               >
-                {isMenuOpen ? <FiX className="w-5 h-5" /> : <FiMenu className="w-5 h-5" />}
+                {isMenuOpen ? (
+                  <FiX className="w-5 h-5" />
+                ) : (
+                  <FiMenu className="w-5 h-5" />
+                )}
               </button>
             </div>
           </div>
@@ -468,7 +505,9 @@ const MainPanel = ({ setIsLoggedIn }) => {
                       <FiUser className="w-4 h-4 text-white" />
                     </div>
                     <div className="text-right leading-tight">
-                      <p className="text-xs font-medium text-gray-900">{user.username || 'کاربر'}</p>
+                      <p className="text-xs font-medium text-gray-900">
+                        {user.username || "کاربر"}
+                      </p>
                       <p className="text-xs text-gray-500">خوش آمدید</p>
                     </div>
                   </div>
@@ -491,14 +530,17 @@ const MainPanel = ({ setIsLoggedIn }) => {
 
         {/* Main Content */}
         <main className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
-
           {selectedService ? (
             // Table View
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-gray-900">{selectedService.title}</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">{selectedService.description}</p>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900">
+                    {selectedService.title}
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {selectedService.description}
+                  </p>
                 </div>
                 <button
                   onClick={() => setSelectedService(null)}
@@ -514,19 +556,34 @@ const MainPanel = ({ setIsLoggedIn }) => {
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">ردیف</th>
-                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">تاریخ</th>
-                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">شرح</th>
-                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">وضعیت</th>
-                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">عملیات</th>
+                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">
+                          ردیف
+                        </th>
+                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">
+                          تاریخ
+                        </th>
+                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">
+                          شرح
+                        </th>
+                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">
+                          وضعیت
+                        </th>
+                        <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500 uppercase">
+                          عملیات
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {[1, 2, 3, 4, 5].map((row) => (
-                        <tr key={row} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900">{row}</td>
+                        <tr
+                          key={row}
+                          className="hover:bg-gray-50 transition-colors"
+                        >
+                          <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900">
+                            {row}
+                          </td>
                           <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-500">
-                            ۱۴۰۲/۱۲/{String(row).padStart(2, '۰')}
+                            ۱۴۰۲/۱۲/{String(row).padStart(2, "۰")}
                           </td>
                           <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900">
                             {selectedService.title} - ماهانه
@@ -559,8 +616,12 @@ const MainPanel = ({ setIsLoggedIn }) => {
             // Service Buttons Grid
             <>
               <div className="mb-4 sm:mb-6">
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900">خدمات بازنشستگان</h2>
-                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">لطفاً یکی از خدمات مورد نظر خود را انتخاب کنید</p>
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900">
+                  خدمات بازنشستگان
+                </h2>
+                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                  لطفاً یکی از خدمات مورد نظر خود را انتخاب کنید
+                </p>
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-6">
@@ -570,11 +631,17 @@ const MainPanel = ({ setIsLoggedIn }) => {
                     onClick={() => handleServiceClick(service)}
                     className="group relative bg-white rounded-xl shadow-lg hover:shadow-2xl transform hover:-translate-y-2 transition-all duration-300 p-3 sm:p-4 text-center overflow-hidden"
                   >
-                    <div className={`absolute inset-0 bg-gradient-to-br ${service.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
+                    <div
+                      className={`absolute inset-0 bg-gradient-to-br ${service.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}
+                    ></div>
 
                     <div className="relative z-10">
-                      <div className={`inline-flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 ${service.bgColor} rounded-xl mb-2 sm:mb-3 group-hover:bg-white/20 transition-all duration-300`}>
-                        <service.icon className={`w-5 h-5 sm:w-6 sm:h-6 ${service.iconColor} group-hover:text-white transition-colors duration-300`} />
+                      <div
+                        className={`inline-flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 ${service.bgColor} rounded-xl mb-2 sm:mb-3 group-hover:bg-white/20 transition-all duration-300`}
+                      >
+                        <service.icon
+                          className={`w-5 h-5 sm:w-6 sm:h-6 ${service.iconColor} group-hover:text-white transition-colors duration-300`}
+                        />
                       </div>
 
                       <h3 className="text-sm font-bold text-gray-900 mb-1 group-hover:text-white transition-colors duration-300">
@@ -595,7 +662,9 @@ const MainPanel = ({ setIsLoggedIn }) => {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-xs text-gray-600">آخرین فیش حقوقی</p>
-                      <p className="text-sm sm:text-base font-bold text-gray-900 mt-0.5">اسفند ۱۴۰۲</p>
+                      <p className="text-sm sm:text-base font-bold text-gray-900 mt-0.5">
+                        اسفند ۱۴۰۲
+                      </p>
                     </div>
                     <div className="w-8 h-8 sm:w-10 sm:h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
                       <FiFileText className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" />
@@ -607,7 +676,9 @@ const MainPanel = ({ setIsLoggedIn }) => {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-xs text-gray-600">وضعیت مستمری</p>
-                      <p className="text-sm sm:text-base font-bold text-green-600 mt-0.5">فعال</p>
+                      <p className="text-sm sm:text-base font-bold text-green-600 mt-0.5">
+                        فعال
+                      </p>
                     </div>
                     <div className="w-8 h-8 sm:w-10 sm:h-10 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
                       <FiDollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-green-600" />
@@ -619,7 +690,9 @@ const MainPanel = ({ setIsLoggedIn }) => {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-xs text-gray-600">آخرین حکم</p>
-                      <p className="text-sm sm:text-base font-bold text-gray-900 mt-0.5">۱۴۰۲/۰۸/۱۵</p>
+                      <p className="text-sm sm:text-base font-bold text-gray-900 mt-0.5">
+                        ۱۴۰۲/۰۸/۱۵
+                      </p>
                     </div>
                     <div className="w-8 h-8 sm:w-10 sm:h-10 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0">
                       <FiClipboard className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600" />

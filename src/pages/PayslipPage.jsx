@@ -1,876 +1,763 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useCallback, useEffect, useMemo } from "react";
+import axios from "axios";
 import {
-  FiFileText,
-  FiDownload,
-  FiEye,
-  FiChevronRight,
-  FiCalendar,
-  FiDollarSign,
-  FiPrinter,
-  FiClock
-} from 'react-icons/fi';
-import {
-  Modal,
-  ModalDialog,
-  ModalClose,
-  Typography,
-  Button,
-  Box,
-  CssVarsProvider,
-  CssBaseline
-} from '@mui/joy';
+  FiFileText, FiDownload, FiEye, FiChevronRight, FiCalendar,
+  FiPrinter, FiX, FiFilter, FiRefreshCw, FiChevronDown,
+  FiChevronLeft, FiChevronsLeft, FiChevronsRight,
+} from "react-icons/fi";
 
-const PayslipPage = () => {
-  const navigate = useNavigate();
-  const [selectedMonth, setSelectedMonth] = useState('12');
-  const [selectedYear, setSelectedYear] = useState('1402');
-  const [viewModal, setViewModal] = useState(null);
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-  // Sample payslip data
-  const payslips = [
-    { id: 1, month: 'فروردین', year: '۱۴۰۳', status: 'پرداخت شده', amount: '۱۵۰,۰۰۰,۰۰۰', date: '۱۴۰۳/۰۱/۳۱' },
-    { id: 2, month: 'اسفند', year: '۱۴۰۲', status: 'پرداخت شده', amount: '۱۴۵,۰۰۰,۰۰۰', date: '۱۴۰۲/۱۲/۲۹' },
-    { id: 3, month: 'بهمن', year: '۱۴۰۲', status: 'پرداخت شده', amount: '۱۴۲,۰۰۰,۰۰۰', date: '۱۴۰۲/۱۱/۳۰' },
-    { id: 4, month: 'دی', year: '۱۴۰۲', status: 'پرداخت شده', amount: '۱۴۰,۰۰۰,۰۰۰', date: '۱۴۰۲/۱۰/۳۰' },
-    { id: 5, month: 'آذر', year: '۱۴۰۲', status: 'پرداخت شده', amount: '۱۳۸,۰۰۰,۰۰۰', date: '۱۴۰۲/۰۹/۲۹' },
-    { id: 6, month: 'آبان', year: '۱۴۰۲', status: 'پرداخت شده', amount: '۱۳۵,۰۰۰,۰۰۰', date: '۱۴۰۲/۰۸/۳۰' },
-  ];
+const MONTHS = [
+  "فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور",
+  "مهر","آبان","آذر","دی","بهمن","اسفند",
+];
+const YEARS = ["۱۴۰۴","۱۴۰۳","۱۴۰۲","۱۴۰۱","۱۴۰۰"];
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
 
-  const months = [
-    'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-  ];
-
-  const years = ['۱۴۰۳', '۱۴۰۲', '۱۴۰۱', '۱۴۰۰'];
-
-  const handlePrint = () => {
-    if (!viewModal) return;
-
-    const benefits = {
-      'حقوق پایه': '۱۲۰,۰۰۰,۰۰۰',
-      'فوق‌العاده ویژه': '۲۵,۰۰۰,۰۰۰',
-      'حق مسکن': '۱۰,۰۰۰,۰۰۰',
-      'حق اولاد': '۵,۰۰۰,۰۰۰',
-      'بن کارگری': '۸,۰۰۰,۰۰۰',
-      'عائله‌مندی': '۴,۵۰۰,۰۰۰',
-      'پاداش عملکرد': '۷,۵۰۰,۰۰۰',
-    };
-
-    const deductions = {
-      'بیمه سهم کارمند': '۸,۴۰۰,۰۰۰',
-      'مالیات': '۱۲,۵۰۰,۰۰۰',
-      'بیمه تکمیلی': '۳,۵۰۰,۰۰۰',
-      'صندوق بازنشستگی': '۴,۲۰۰,۰۰۰',
-      'وام اقساطی': '۵,۰۰۰,۰۰۰',
-      'بیمه عمر': '۲,۸۰۰,۰۰۰',
-      'سایر کسورات': '۱,۶۰۰,۰۰۰',
-    };
-
-    const totalBenefits = '۱۸۰,۰۰۰,۰۰۰';
-    const totalDeductions = '۳۸,۰۰۰,۰۰۰';
-    const netSalary = '۱۴۲,۰۰۰,۰۰۰';
-
-    const workRows = [
-      { title: 'روزهای کارکرد', value: '۳۰' },
-      { title: 'ساعات کارکرد', value: '۱۹۲' },
-      { title: 'اضافه کار (ساعت)', value: '۲۰' },
-      { title: 'تعطیل کاری (ساعت)', value: '۸' },
-      { title: 'شیفت کاری', value: '۱۰' },
-      { title: 'ماموریت (روز)', value: '۲' },
-      { title: 'مرخصی استحقاقی', value: '۱' },
-    ];
-
-    const printWindow = window.open('', '_blank');
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html dir="rtl">
-        <head>
-          <title>فیش حقوقی ${viewModal.month} ${viewModal.year}</title>
-          <meta charset="utf-8">
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap');
-            
-            * {
-              font-family: 'Vazirmatn', 'Vazir', sans-serif;
-              margin: 0;
-              padding: 0;
-              box-sizing: border-box;
-            }
-            
-            body {
-              padding: 20px;
-              background: white;
-              color: #1F2937;
-            }
-            
-            .print-header {
-              text-align: center;
-              margin-bottom: 20px;
-              padding-bottom: 15px;
-              border-bottom: 3px solid #3B82F6;
-            }
-            
-            .print-header .bank-logo {
-              font-size: 16px;
-              font-weight: bold;
-              color: #F97316;
-              margin-bottom: 5px;
-            }
-            
-            .print-header h1 {
-              font-size: 20px;
-              color: #1E40AF;
-              margin-bottom: 5px;
-            }
-            
-            .print-header p {
-              font-size: 14px;
-              color: #6B7280;
-            }
-            
-            .employee-info {
-              display: grid;
-              grid-template-columns: repeat(4, 1fr);
-              gap: 10px;
-              padding: 15px;
-              background: #F0F9FF;
-              border: 1px solid #BFDBFE;
-              border-radius: 8px;
-              margin-bottom: 15px;
-            }
-            
-            .employee-info div {
-              text-align: right;
-            }
-            
-            .employee-info .label {
-              font-size: 11px;
-              color: #6B7280;
-              margin-bottom: 3px;
-            }
-            
-            .employee-info .value {
-              font-size: 13px;
-              font-weight: bold;
-              color: #1F2937;
-            }
-            
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              margin-bottom: 15px;
-              direction: rtl;
-            }
-            
-            table th {
-              background: #F3F4F6;
-              padding: 10px;
-              font-size: 13px;
-              font-weight: bold;
-              border: 1px solid #D1D5DB;
-              text-align: center;
-            }
-            
-            table td {
-              padding: 8px 10px;
-              font-size: 12px;
-              border: 1px solid #D1D5DB;
-              text-align: right;
-            }
-            
-            table td.amount {
-              font-weight: 500;
-              text-align: right;
-            }
-            
-            table td.deduction {
-              color: #DC2626;
-              text-align: right;
-            }
-            
-            table tr.total-row {
-              background: #EFF6FF;
-              font-weight: bold;
-            }
-            
-            table tr.total-row td {
-              font-weight: bold;
-              font-size: 13px;
-            }
-            
-            .summary {
-              display: grid;
-              grid-template-columns: repeat(3, 1fr);
-              gap: 10px;
-              margin-bottom: 15px;
-            }
-            
-            .summary-card {
-              padding: 12px;
-              border-radius: 8px;
-              border: 1px solid #D1D5DB;
-              text-align: right;
-            }
-            
-            .summary-card.benefits {
-              background: #F0FDF4;
-              border-color: #86EFAC;
-            }
-            
-            .summary-card.deductions {
-              background: #FEF2F2;
-              border-color: #FCA5A5;
-            }
-            
-            .summary-card.net {
-              background: #EFF6FF;
-              border-color: #93C5FD;
-            }
-            
-            .summary-card .label {
-              font-size: 11px;
-              color: #6B7280;
-              margin-bottom: 4px;
-            }
-            
-            .summary-card .amount {
-              font-size: 16px;
-              font-weight: 900;
-            }
-            
-            .summary-card.benefits .amount { color: #16A34A; }
-            .summary-card.deductions .amount { color: #DC2626; }
-            .summary-card.net .amount { color: #2563EB; }
-            
-            .payment-info {
-              display: grid;
-              grid-template-columns: repeat(4, 1fr);
-              gap: 10px;
-              padding: 12px;
-              background: #F9FAFB;
-              border-radius: 8px;
-              margin-bottom: 15px;
-            }
-            
-            .payment-info div {
-              text-align: right;
-            }
-            
-            .payment-info .label {
-              font-size: 11px;
-              color: #6B7280;
-              margin-bottom: 3px;
-            }
-            
-            .payment-info .value {
-              font-size: 12px;
-              font-weight: bold;
-              color: #1F2937;
-            }
-            
-            .footer {
-              text-align: center;
-              margin-top: 20px;
-              padding-top: 10px;
-              border-top: 2px solid #E5E7EB;
-              font-size: 11px;
-              color: #9CA3AF;
-            }
-            
-            @media print {
-              body {
-                padding: 0;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-              }
-              @page {
-                size: A4;
-                margin: 15mm;
-              }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="print-header">
-            <div class="bank-logo">بانک ملی ایران</div>
-            <h1>فیش حقوقی ${viewModal.month} ${viewModal.year}</h1>
-            <p>شماره فیش: ${viewModal.id} | تاریخ پرداخت: ${viewModal.date}</p>
-          </div>
-          
-          <div class="employee-info">
-            <div>
-              <div class="label">نام و نام خانوادگی</div>
-              <div class="value">علی محمدی</div>
-            </div>
-            <div>
-              <div class="label">کد پرسنلی</div>
-              <div class="value">۱۰۲۳۴۵۶</div>
-            </div>
-            <div>
-              <div class="label">ماه حقوق</div>
-              <div class="value">${viewModal.month} ${viewModal.year}</div>
-            </div>
-            <div>
-              <div class="label">تاریخ پرداخت</div>
-              <div class="value">${viewModal.date}</div>
-            </div>
-          </div>
-          
-          <table>
-            <thead>
-              <tr>
-                <th colspan="2">کارکرد</th>
-                <th colspan="2">مزایا</th>
-                <th colspan="2">کسور</th>
-              </tr>
-              <tr>
-                <th>عنوان</th>
-                <th>مقدار</th>
-                <th>عنوان</th>
-                <th>مقدار (ریال)</th>
-                <th>عنوان</th>
-                <th>مقدار (ریال)</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${workRows.map((work, index) => {
-      const benefitKeys = Object.keys(benefits);
-      const deductionKeys = Object.keys(deductions);
-      return `
-                  <tr>
-                    <td>${work.title}</td>
-                    <td>${work.value}</td>
-                    <td>${benefitKeys[index] || ''}</td>
-                    <td class="amount">${benefits[benefitKeys[index]] || ''}</td>
-                    <td>${deductionKeys[index] || ''}</td>
-                    <td class="amount deduction">${deductions[deductionKeys[index]] || ''}</td>
-                  </tr>
-                `;
-    }).join('')}
-              <tr class="total-row">
-                <td>جمع کارکرد</td>
-                <td>۲۶۳ واحد</td>
-                <td>جمع مزایا</td>
-                <td class="amount" style="color: #16A34A;">${totalBenefits}</td>
-                <td>جمع کسورات</td>
-                <td class="amount" style="color: #DC2626;">${totalDeductions}</td>
-              </tr>
-            </tbody>
-          </table>
-          
-          <div class="summary">
-            <div class="summary-card benefits">
-              <div class="label">جمع مزایا و پرداختی‌ها</div>
-              <div class="amount">${totalBenefits} ریال</div>
-            </div>
-            <div class="summary-card deductions">
-              <div class="label">جمع کسورات قانونی</div>
-              <div class="amount">${totalDeductions} ریال</div>
-            </div>
-            <div class="summary-card net">
-              <div class="label">خالص دریافتی</div>
-              <div class="amount">${netSalary} ریال</div>
-            </div>
-          </div>
-          
-          <div class="payment-info">
-            <div>
-              <div class="label">شماره حساب</div>
-              <div class="value">۶۰۳۷-۹۹۱۸-۲۳۴۵-۶۷۸۹</div>
-            </div>
-            <div>
-              <div class="label">بانک</div>
-              <div class="value">ملی ایران</div>
-            </div>
-            <div>
-              <div class="label">شماره بیمه</div>
-              <div class="value">۱۰۲۳۴۵۶۷۸۹</div>
-            </div>
-            <div>
-              <div class="label">وضعیت</div>
-              <div class="value">${viewModal.status}</div>
-            </div>
-          </div>
-          
-          <div class="footer">
-            <p>این فیش به صورت خودکار توسط سامانه بانک ملی ایران صادر شده است.</p>
-            <p>تاریخ چاپ: ${new Date().toLocaleDateString('fa-IR')}</p>
-          </div>
-        </body>
-      </html>
-    `);
-
-    printWindow.document.close();
-
-    printWindow.onload = function () {
-      setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-      }, 500);
-    };
-  };
-
-  return (
-    <CssVarsProvider>
-      <CssBaseline />
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50" dir="rtl" style={{ fontFamily: 'Vazir, Vazirmatn, sans-serif' }}>
-
-        {/* Header */}
-        <header className="bg-white shadow-md sticky top-0 z-40">
-          <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
-            <div className="flex justify-between items-center h-14 sm:h-16">
-              <div className="flex items-center gap-2 sm:gap-3">
-                <button
-                  onClick={() => navigate('/panel')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  <FiChevronRight className="w-4 h-4" />
-                  <span className="hidden sm:inline">بازگشت به پنل</span>
-                </button>
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 bg-blue-500 rounded-lg flex items-center justify-center">
-                    <FiFileText className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-sm sm:text-base font-bold text-gray-900">فیش حقوقی</h1>
-                    <p className="text-xs text-gray-500 hidden sm:block">مشاهده و دانلود فیش‌های حقوقی</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <FiCalendar className="w-4 h-4 text-gray-400" />
-                <span className="text-xs text-gray-500">سال مالی ۱۴۰۳-۱۴۰۲</span>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Main Content */}
-        <main className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
-
-          {/* Filters */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">ماه</label>
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-xs text-gray-700 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-                >
-                  {months.map((month, index) => (
-                    <option key={index} value={String(index + 1).padStart(2, '0')}>
-                      {month}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">سال</label>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2 px-3 text-xs text-gray-700 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-                >
-                  {years.map((year) => (
-                    <option key={year} value={year}>{year}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-span-2 flex items-end gap-2">
-                <button className="flex-1 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-1.5">
-                  <FiEye className="w-3.5 h-3.5" />
-                  جستجو
-                </button>
-                <button className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium py-2 px-4 rounded-lg transition-colors">
-                  نمایش همه
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-4">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-3 sm:p-4">
-              <p className="text-xs text-gray-500 mb-1">آخرین فیش</p>
-              <p className="text-sm sm:text-base font-bold text-gray-900">اسفند ۱۴۰۲</p>
-            </div>
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-3 sm:p-4">
-              <p className="text-xs text-gray-500 mb-1">مبلغ خالص</p>
-              <p className="text-sm sm:text-base font-bold text-green-600">۱۵۰,۰۰۰,۰۰۰</p>
-            </div>
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-3 sm:p-4">
-              <p className="text-xs text-gray-500 mb-1">کسر قانونی</p>
-              <p className="text-sm sm:text-base font-bold text-red-600">۳۰,۰۰۰,۰۰۰</p>
-            </div>
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-3 sm:p-4">
-              <p className="text-xs text-gray-500 mb-1">مزایا</p>
-              <p className="text-sm sm:text-base font-bold text-blue-600">۳۰,۰۰۰,۰۰۰</p>
-            </div>
-          </div>
-
-          {/* Table */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">ردیف</th>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">ماه</th>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">سال</th>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">مبلغ (ریال)</th>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">تاریخ پرداخت</th>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">وضعیت</th>
-                    <th className="px-3 sm:px-4 py-2.5 text-right text-xs font-medium text-gray-500">عملیات</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {payslips.map((payslip) => (
-                    <tr key={payslip.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900">{payslip.id}</td>
-                      <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900">{payslip.month}</td>
-                      <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900">{payslip.year}</td>
-                      <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-900 font-medium">{payslip.amount}</td>
-                      <td className="px-3 sm:px-4 py-2.5 text-xs text-gray-500">{payslip.date}</td>
-                      <td className="px-3 sm:px-4 py-2.5">
-                        <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-green-100 text-green-700">
-                          {payslip.status}
-                        </span>
-                      </td>
-                      <td className="px-3 sm:px-4 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setViewModal(payslip)}
-                            className="text-blue-600 hover:text-blue-900 text-xs flex items-center gap-1 transition-colors"
-                          >
-                            <FiEye className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">مشاهده</span>
-                          </button>
-                          <button className="text-green-600 hover:text-green-900 text-xs flex items-center gap-1 transition-colors">
-                            <FiDownload className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">دانلود PDF</span>
-                          </button>
-                          <button className="text-gray-600 hover:text-gray-900 text-xs hidden sm:flex items-center gap-1 transition-colors">
-                            <FiPrinter className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </main>
-
-        {/* Joy UI Modal for Payslip Details */}
-        <Modal
-          open={!!viewModal}
-          onClose={() => setViewModal(null)}
-        >
-          <ModalDialog
-            variant="outlined"
-            role="dialog"
-            sx={{
-              maxWidth: 900,
-              width: '100%',
-              maxHeight: '90vh',
-              borderRadius: '16px',
-              boxShadow: '0 25px 50px rgba(0,0,0,0.15)',
-              padding: 0,
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-              fontFamily: 'Vazir, Vazirmatn, sans-serif',
-            }}
-          >
-            {/* Modal Header */}
-            <Box
-              sx={{
-                background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
-                color: 'white',
-                px: 3,
-                py: 2.5,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                flexShrink: 0,
-                fontFamily: 'Vazir, Vazirmatn, sans-serif',
-              }}
-            >
-              <FiFileText style={{ fontSize: 24 }} />
-              <Typography
-                level="title-lg"
-                sx={{
-                  flex: 1,
-                  fontWeight: 'bold',
-                  color: 'white',
-                  fontFamily: 'Vazir, Vazirmatn, sans-serif',
-                }}
-              >
-                فیش حقوقی {viewModal?.month} {viewModal?.year}
-              </Typography>
-              <ModalClose
-                sx={{
-                  color: 'white',
-                  '&:hover': {
-                    color: '#DBEAFE',
-                    background: 'rgba(255,255,255,0.1)'
-                  },
-                  '& svg': {
-                    color: 'white',
-                  }
-                }}
-              />
-            </Box>
-
-            {/* Scrollable Content */}
-            <Box sx={{
-              p: 3,
-              overflowY: 'auto',
-              flex: 1,
-              fontFamily: 'Vazir, Vazirmatn, sans-serif',
-              '&::-webkit-scrollbar': {
-                width: '8px',
-              },
-              '&::-webkit-scrollbar-track': {
-                background: '#F3F4F6',
-                borderRadius: '4px',
-              },
-              '&::-webkit-scrollbar-thumb': {
-                background: '#D1D5DB',
-                borderRadius: '4px',
-                '&:hover': {
-                  background: '#9CA3AF',
-                },
-              },
-            }}>
-
-              {/* Employee Info Header */}
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 mb-6 border border-blue-100">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">نام و نام خانوادگی</p>
-                    <p className="text-sm font-bold text-gray-900">علی محمدی</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">کد پرسنلی</p>
-                    <p className="text-sm font-bold text-gray-900">۱۰۲۳۴۵۶</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">ماه حقوق</p>
-                    <p className="text-sm font-bold text-gray-900">{viewModal?.month} {viewModal?.year}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">تاریخ پرداخت</p>
-                    <p className="text-sm font-bold text-gray-900">{viewModal?.date}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Main Salary Table */}
-              <div className="bg-white rounded-xl border border-black overflow-y-hidden mb-6 overflow-x-auto  ">
-                <table className="w-full" style={{ direction: 'rtl', fontFamily: 'Vazir, Vazirmatn, sans-serif' }}>
-                  <thead>
-                    <tr className="bg-gray-200">
-                      <th className="px-4 py-3 text-center text-sm font-bold text-blue-700 border-b border-l border-black" colSpan={2}>
-                        <div className="flex items-center justify-center gap-2">
-                          <FiClock className="w-4 h-4 text-blue-600" />
-                          کارکرد
-                        </div>
-                      </th>
-                      <th className="px-4 py-3 text-center text-sm font-bold text-green-700 border-b border-l border-black" colSpan={2}>
-                        <div className="flex items-center justify-center gap-2">
-                          <FiDollarSign className="w-4 h-4 text-green-600" />
-                          مزایا
-                        </div>
-                      </th>
-                      <th className="px-4 py-3 text-center text-sm font-bold text-red-700 border-b border-black" colSpan={2}>
-                        <div className="flex items-center justify-center gap-2">
-                          <FiDollarSign className="w-4 h-4 text-red-600" />
-                          کسور
-                        </div>
-                      </th>
-                    </tr>
-                    <tr className="bg-gray-100">
-                      <th className="px-3 py-2 text-right text-xs font-bold text-black border-b border-l border-black">عنوان</th>
-                      <th className="px-3 py-2 text-right text-xs font-bold text-black border-b border-l border-black">مقدار </th>
-                      <th className="px-3 py-2 text-right text-xs font-bold text-black border-b border-l border-black">عنوان</th>
-                      <th className="px-3 py-2 text-right text-xs font-bold text-black border-b border-l border-black">مقدار (ریال)</th>
-                      <th className="px-3 py-2 text-right text-xs font-bold text-black border-b border-l border-black">عنوان</th>
-                      <th className="px-3 py-2 text-right text-xs font-bold text-black border-b border-black">مقدار (ریال)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-black">
-                    {/* Row 1 */}
-                    <tr className="hover:bg-gray-50 transition-colors">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">روزهای کارکرد</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۳۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">حقوق پایه</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۱۲۰,۰۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">بیمه سهم کارمند</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۸,۴۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 2 */}
-                    <tr className="hover:bg-gray-50 transition-colors bg-gray-50">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">ساعات کارکرد</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۱۹۲</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">فوق‌العاده ویژه</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۲۵,۰۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">مالیات</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۱۲,۵۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 3 */}
-                    <tr className="hover:bg-gray-50 transition-colors">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">اضافه کار (ساعت)</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۲۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">حق مسکن</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۱۰,۰۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">بیمه تکمیلی</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۳,۵۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 4 */}
-                    <tr className="hover:bg-gray-50 transition-colors bg-gray-50">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">تعطیل کاری (ساعت)</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۸</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">حق اولاد</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۵,۰۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">صندوق بازنشستگی</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۴,۲۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 5 */}
-                    <tr className="hover:bg-gray-50 transition-colors">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">شیفت کاری</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۱۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">بن کارگری</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۸,۰۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">وام اقساطی</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۵,۰۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 6 */}
-                    <tr className="hover:bg-gray-50 transition-colors bg-gray-50">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">ماموریت (روز)</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۲</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">عائله‌مندی</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۴,۵۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">بیمه عمر</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۲,۸۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 7 */}
-                    <tr className="hover:bg-gray-50 transition-colors">
-                      <td className="px-3 py-2.5 text-xs text-blue-700 border-l border-black text-right">مرخصی استحقاقی</td>
-                      <td className="px-3 py-2.5 text-xs text-blue-700 text-right border-l border-black">۱</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">پاداش عملکرد</td>
-                      <td className="px-3 py-2.5 text-xs text-green-700 text-right font-bold border-l border-black">۷,۵۰۰,۰۰۰</td>
-                      <td className="px-3 py-2.5 text-xs text-black border-l border-black text-right">سایر کسورات</td>
-                      <td className="px-3 py-2.5 text-xs text-red-600 text-right font-bold">۱,۶۰۰,۰۰۰</td>
-                    </tr>
-                    {/* Row 8 - Totals */}
-                    <tr className="bg-gray-200 font-bold border-t border-black">
-                      <td className="px-3 py-3 text-xs text-blue-700 border-l border-black text-right">جمع کارکرد</td>
-                      <td className="px-3 py-3 text-xs text-blue-700 text-right border-l border-black">۲۶۳ واحد</td>
-                      <td className="px-3 py-3 text-xs text-black border-l border-black text-right">جمع مزایا</td>
-                      <td className="px-3 py-3 text-sm text-green-700 text-right font-extrabold border-l border-black">۱۸۰,۰۰۰,۰۰۰</td>
-                      <td className="px-3 py-3 text-xs text-black border-l border-black text-right">جمع کسورات</td>
-                      <td className="px-3 py-3 text-sm text-red-700 text-right font-extrabold">۳۸,۰۰۰,۰۰۰</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              {/* Net Amount Summary */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-                <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-4 border border-green-200 text-right">
-                  <p className="text-xs text-gray-600 mb-1">جمع مزایا و پرداختی‌ها</p>
-                  <p className="text-lg font-black text-green-700">۱۸۰,۰۰۰,۰۰۰</p>
-                  <p className="text-xs text-gray-500 mt-1">ریال</p>
-                </div>
-                <div className="bg-gradient-to-br from-red-50 to-rose-50 rounded-xl p-4 border border-red-200 text-right">
-                  <p className="text-xs text-gray-600 mb-1">جمع کسورات قانونی</p>
-                  <p className="text-lg font-black text-red-700">۳۸,۰۰۰,۰۰۰</p>
-                  <p className="text-xs text-gray-500 mt-1">ریال</p>
-                </div>
-                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-4 border border-blue-200 text-right">
-                  <p className="text-xs text-gray-600 mb-1">خالص دریافتی</p>
-                  <p className="text-lg font-black text-blue-700">۱۴۲,۰۰۰,۰۰۰</p>
-                  <p className="text-xs text-gray-500 mt-1">ریال</p>
-                </div>
-              </div>
-
-              {/* Payment Info */}
-              <div className="bg-gray-50 rounded-xl p-4 mb-4">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">شماره حساب</p>
-                    <p className="text-sm font-bold text-gray-900" dir="ltr" style={{ textAlign: 'right' }}>۶۰۳۷-۹۹۱۸-۲۳۴۵-۶۷۸۹</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">بانک</p>
-                    <p className="text-sm font-bold text-gray-900">ملی ایران</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">شماره بیمه</p>
-                    <p className="text-sm font-bold text-gray-900" dir="ltr" style={{ textAlign: 'right' }}>۱۰۲۳۴۵۶۷۸۹</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-gray-500 mb-1">وضعیت</p>
-                    <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-green-100 text-green-700 inline-block">
-                      {viewModal?.status}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex gap-2">
-                <Button
-                  variant="solid"
-                  color="primary"
-                  startDecorator={<FiDownload />}
-                  fullWidth
-                  sx={{
-                    borderRadius: '12px',
-                    py: 1.2,
-                    fontSize: '14px',
-                    fontWeight: 'bold',
-                    fontFamily: 'Vazir, Vazirmatn, sans-serif',
-                    background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
-                    '&:hover': {
-                      background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
-                    },
-                  }}
-                >
-                  دانلود PDF
-                </Button>
-                <Button
-                  variant="plain"
-                  color="neutral"
-                  startDecorator={<FiPrinter />}
-                  fullWidth
-                  onClick={handlePrint}
-                  sx={{
-                    borderRadius: '12px',
-                    py: 1.2,
-                    fontSize: '14px',
-                    fontWeight: 500,
-                    fontFamily: 'Vazir, Vazirmatn, sans-serif',
-                    backgroundColor: '#F3F4F6',
-                    '&:hover': {
-                      backgroundColor: '#E5E7EB',
-                    },
-                  }}
-                >
-                  چاپ
-                </Button>
-              </div>
-            </Box>
-          </ModalDialog>
-        </Modal>
-      </div>
-    </CssVarsProvider>
-  );
+const EMPLOYEE_DEFAULTS = {
+  name: "—", code: "—",
+  account: "—", bank: "—", insuranceNo: "—",
 };
 
-export default PayslipPage;
+const DEFAULT_FILTERS = {
+  year: "all", month: "all",
+  sort: "date_desc", minAmount: "", maxAmount: "",
+};
+
+const SORT_OPTIONS = [
+  { value: "date_desc",   label: "جدیدترین" },
+  { value: "date_asc",    label: "قدیمی‌ترین" },
+  { value: "amount_desc", label: "بیشترین مبلغ" },
+  { value: "amount_asc",  label: "کمترین مبلغ" },
+];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+const toPersian = (s) => String(s).replace(/\d/g, (d) => PERSIAN_DIGITS[d]);
+const formatAmount = (n) => toPersian(Math.round(n).toLocaleString("en-US"));
+const sum = (arr) => (arr ?? []).reduce((a, b) => a + (b.amount ?? 0), 0);
+
+function parseIssueDate(issueDate) {
+  const [y, m] = (issueDate ?? "0/1/1").split("/").map(Number);
+  return {
+    year: toPersian(y), yearRaw: y,
+    month: MONTHS[(m || 1) - 1] ?? "",
+    monthIndex: m,
+    date: toPersian(issueDate),
+  };
+}
+
+// Map raw API payslip → normalised shape used everywhere in the UI
+function normalizePayslip(raw) {
+  const { year, yearRaw, month, monthIndex, date } = parseIssueDate(raw.issueDate);
+  const pd = raw.payrollData ?? {};
+
+  const benefits   = (pd.benefits   ?? []).map((r) => ({ label: r.title, value: formatAmount(r.amount) }));
+  const deductions = (pd.deductions ?? []).map((r) => ({ label: r.title, value: formatAmount(r.amount) }));
+  const work       = (pd.workSummary ?? []).map((r) => ({ label: r.title, value: toPersian(r.amount) }));
+
+  const totalBenefits   = formatAmount(sum(pd.benefits));
+  const totalDeductions = formatAmount(sum(pd.deductions));
+
+  return {
+    id: raw.id,
+    year, yearRaw, month, monthIndex, date,
+    netRaw: raw.netPayment,
+    amount: formatAmount(raw.netPayment),
+    status: "پرداخت شده",
+    // structured detail for the modal
+    detail: { benefits, deductions, work, totalBenefits, totalDeductions, net: formatAmount(raw.netPayment) },
+  };
+}
+
+// ─── Print ────────────────────────────────────────────────────────────────────
+
+function buildPrintHTML(payslip, employee) {
+  const { benefits, deductions, work, totalBenefits, totalDeductions, net } = payslip.detail;
+  const maxRows = Math.max(work.length, benefits.length, deductions.length);
+
+  const rows = Array.from({ length: maxRows }, (_, i) => {
+    const w = work[i]       ?? { label: "", value: "" };
+    const b = benefits[i]   ?? { label: "", value: "" };
+    const d = deductions[i] ?? { label: "", value: "" };
+    return `<tr>
+      <td>${w.label}</td><td>${w.value}</td>
+      <td>${b.label}</td><td class="pos">${b.value}</td>
+      <td>${d.label}</td><td class="neg">${d.value}</td>
+    </tr>`;
+  }).join("");
+
+  return `<!DOCTYPE html><html dir="rtl">
+<head><meta charset="utf-8"><title>فیش حقوقی ${payslip.month} ${payslip.year}</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Vazirmatn',sans-serif}
+  body{padding:20px;color:#1f2937;font-size:12px}
+  h1{font-size:18px;color:#1e40af;text-align:center;margin-bottom:4px}
+  .sub{text-align:center;color:#6b7280;font-size:11px;margin-bottom:16px}
+  .bank{text-align:center;font-weight:800;color:#f97316;font-size:13px;margin-bottom:4px}
+  .info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:14px}
+  .info-grid .lbl{font-size:10px;color:#6b7280;margin-bottom:2px}
+  .info-grid .val{font-size:12px;font-weight:700}
+  table{width:100%;border-collapse:collapse;margin-bottom:14px}
+  th,td{border:1px solid #d1d5db;padding:6px 8px;text-align:right}
+  thead th{background:#f3f4f6;font-weight:700;font-size:11px}
+  .pos{color:#16a34a;font-weight:600} .neg{color:#dc2626;font-weight:600}
+  tr.total{background:#e0f2fe;font-weight:800}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+  .card{padding:10px;border-radius:8px;border:1px solid #d1d5db}
+  .card .lbl{font-size:10px;color:#6b7280;margin-bottom:3px} .card .val{font-size:15px;font-weight:900}
+  .card.g{background:#f0fdf4;border-color:#86efac}.card.g .val{color:#16a34a}
+  .card.r{background:#fef2f2;border-color:#fca5a5}.card.r .val{color:#dc2626}
+  .card.b{background:#eff6ff;border-color:#93c5fd}.card.b .val{color:#2563eb}
+  footer{text-align:center;color:#9ca3af;font-size:10px;margin-top:16px;border-top:1px solid #e5e7eb;padding-top:8px}
+  @media print{body{padding:0}@page{size:A4;margin:15mm}}
+</style></head><body>
+  <div class="bank">بانک ملی ایران</div>
+  <h1>فیش حقوقی ${payslip.month} ${payslip.year}</h1>
+  <p class="sub">شماره فیش: ${payslip.id} | تاریخ پرداخت: ${payslip.date}</p>
+  <div class="info-grid">
+    <div><div class="lbl">نام و نام خانوادگی</div><div class="val">${employee.name}</div></div>
+    <div><div class="lbl">کد پرسنلی</div><div class="val">${employee.code}</div></div>
+    <div><div class="lbl">ماه حقوق</div><div class="val">${payslip.month} ${payslip.year}</div></div>
+    <div><div class="lbl">تاریخ پرداخت</div><div class="val">${payslip.date}</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th colspan="2">کارکرد</th><th colspan="2">مزایا</th><th colspan="2">کسور</th></tr>
+      <tr><th>عنوان</th><th>مقدار</th><th>عنوان</th><th>مقدار (ریال)</th><th>عنوان</th><th>مقدار (ریال)</th></tr>
+    </thead>
+    <tbody>
+      ${rows}
+      <tr class="total">
+        <td>جمع کارکرد</td><td>—</td>
+        <td>جمع مزایا</td><td class="pos">${totalBenefits}</td>
+        <td>جمع کسورات</td><td class="neg">${totalDeductions}</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="summary">
+    <div class="card g"><div class="lbl">جمع مزایا</div><div class="val">${totalBenefits} ریال</div></div>
+    <div class="card r"><div class="lbl">جمع کسورات</div><div class="val">${totalDeductions} ریال</div></div>
+    <div class="card b"><div class="lbl">خالص دریافتی</div><div class="val">${net} ریال</div></div>
+  </div>
+  <footer>
+    <p>این فیش به‌صورت خودکار توسط سامانه بانک ملی ایران صادر شده است.</p>
+    <p>تاریخ چاپ: ${new Date().toLocaleDateString("fa-IR")}</p>
+  </footer>
+</body></html>`;
+}
+
+function printPayslip(payslip, employee) {
+  const win = window.open("", "_blank");
+  win.document.write(buildPrintHTML(payslip, employee));
+  win.document.close();
+  win.onload = () => setTimeout(() => { win.print(); win.close(); }, 400);
+}
+
+// ─── Small shared components ──────────────────────────────────────────────────
+
+function StatCard({ label, value, color = "text-gray-900" }) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+      <p className="text-xs text-gray-500 mb-1">{label}</p>
+      <p className={`text-base font-bold ${color}`}>{value}</p>
+    </div>
+  );
+}
+
+function SummaryCard({ label, value, variant }) {
+  const styles = {
+    green: "from-green-50 to-emerald-50 border-green-200 text-green-700",
+    red:   "from-red-50 to-rose-50 border-red-200 text-red-700",
+    blue:  "from-blue-50 to-indigo-50 border-blue-200 text-blue-700",
+  };
+  return (
+    <div className={`bg-gradient-to-br ${styles[variant]} rounded-xl p-4 border text-right`}>
+      <p className="text-xs text-gray-500 mb-1">{label}</p>
+      <p className="text-lg font-black">{value}</p>
+      <p className="text-xs text-gray-400 mt-0.5">ریال</p>
+    </div>
+  );
+}
+
+function Chip({ label, onRemove }) {
+  return (
+    <span className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 text-blue-700 text-xs rounded-full px-2.5 py-0.5">
+      {label}
+      <button onClick={onRemove} className="hover:text-blue-900"><FiX size={11} /></button>
+    </span>
+  );
+}
+
+// ─── Filter Panel ─────────────────────────────────────────────────────────────
+
+function FilterPanel({ filters, onChange, onReset, total, filtered }) {
+  const [open, setOpen] = useState(false);
+  const activeCount =
+    (filters.year !== "all" ? 1 : 0) +
+    (filters.month !== "all" ? 1 : 0) +
+    (filters.minAmount !== "" || filters.maxAmount !== "" ? 1 : 0);
+  const hasActive = activeCount > 0 || filters.sort !== "date_desc";
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex items-center gap-2 flex-1">
+          <label className="text-xs text-gray-500 whitespace-nowrap">مرتب‌سازی:</label>
+          <div className="relative">
+            <select
+              value={filters.sort}
+              onChange={(e) => onChange({ ...filters, sort: e.target.value })}
+              className="appearance-none bg-gray-50 border border-gray-200 rounded-lg py-1.5 pl-7 pr-3 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer"
+            >
+              {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <FiChevronDown className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
+          </div>
+        </div>
+
+        <span className="text-xs text-gray-400 hidden sm:block">
+          {toPersian(filtered)} از {toPersian(total)} فیش
+        </span>
+
+        {hasActive && (
+          <button onClick={onReset} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 transition-colors">
+            <FiRefreshCw size={12} />
+            <span className="hidden sm:inline">پاک‌کردن</span>
+          </button>
+        )}
+
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+            activeCount > 0 ? "bg-blue-50 border-blue-200 text-blue-700" : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+          }`}
+        >
+          <FiFilter size={12} />
+          فیلتر
+          {activeCount > 0 && (
+            <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center">
+              {toPersian(activeCount)}
+            </span>
+          )}
+          <FiChevronDown size={12} className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+
+      {open && (
+        <div className="border-t border-gray-100 px-4 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50/60">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">سال</label>
+            <div className="relative">
+              <select
+                value={filters.year}
+                onChange={(e) => onChange({ ...filters, year: e.target.value, month: "all" })}
+                className="w-full appearance-none bg-white border border-gray-200 rounded-lg py-2 pl-7 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
+              >
+                <option value="all">همه سال‌ها</option>
+                {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <FiChevronDown className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">ماه</label>
+            <div className="relative">
+              <select
+                value={filters.month}
+                onChange={(e) => onChange({ ...filters, month: e.target.value })}
+                className="w-full appearance-none bg-white border border-gray-200 rounded-lg py-2 pl-7 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
+              >
+                <option value="all">همه ماه‌ها</option>
+                {MONTHS.map((m, i) => <option key={i} value={String(i + 1)}>{m}</option>)}
+              </select>
+              <FiChevronDown className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">حداقل مبلغ (ریال)</label>
+            <input
+              type="number" placeholder="مثلاً 10000000"
+              value={filters.minAmount}
+              onChange={(e) => onChange({ ...filters, minAmount: e.target.value })}
+              className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
+              dir="ltr"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">حداکثر مبلغ (ریال)</label>
+            <input
+              type="number" placeholder="مثلاً 50000000"
+              value={filters.maxAmount}
+              onChange={(e) => onChange({ ...filters, maxAmount: e.target.value })}
+              className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
+              dir="ltr"
+            />
+          </div>
+        </div>
+      )}
+
+      {activeCount > 0 && (
+        <div className="flex flex-wrap gap-2 px-4 pb-3">
+          {filters.year !== "all" && (
+            <Chip label={`سال: ${filters.year}`} onRemove={() => onChange({ ...filters, year: "all" })} />
+          )}
+          {filters.month !== "all" && (
+            <Chip label={`ماه: ${MONTHS[parseInt(filters.month) - 1]}`} onRemove={() => onChange({ ...filters, month: "all" })} />
+          )}
+          {(filters.minAmount !== "" || filters.maxAmount !== "") && (
+            <Chip
+              label={`مبلغ: ${filters.minAmount || "۰"} — ${filters.maxAmount || "∞"}`}
+              onRemove={() => onChange({ ...filters, minAmount: "", maxAmount: "" })}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Pagination ───────────────────────────────────────────────────────────────
+
+function Pagination({ page, pageSize, total, onPageChange, onPageSizeChange }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  // Build page number window: always show first, last, current ±1
+  const pages = useMemo(() => {
+    const s = new Set([1, totalPages, page, page - 1, page + 1].filter((p) => p >= 1 && p <= totalPages));
+    const arr = [...s].sort((a, b) => a - b);
+    // Insert ellipsis markers
+    const result = [];
+    for (let i = 0; i < arr.length; i++) {
+      if (i > 0 && arr[i] - arr[i - 1] > 1) result.push("…");
+      result.push(arr[i]);
+    }
+    return result;
+  }, [page, totalPages]);
+
+  const btnBase = "w-8 h-8 flex items-center justify-center rounded-lg text-xs font-medium transition-colors";
+  const btnActive = "bg-blue-600 text-white shadow-sm";
+  const btnIdle   = "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50";
+  const btnDisabled = "bg-gray-50 border border-gray-100 text-gray-300 cursor-not-allowed";
+
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to   = Math.min(page * pageSize, total);
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-gray-100 bg-gray-50/50">
+      {/* Left: showing info + page size */}
+      <div className="flex items-center gap-3 text-xs text-gray-500">
+        <span>نمایش {toPersian(from)}–{toPersian(to)} از {toPersian(total)}</span>
+        <div className="flex items-center gap-1.5">
+          <span>تعداد در صفحه:</span>
+          <div className="relative">
+            <select
+              value={pageSize}
+              onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }}
+              className="appearance-none bg-white border border-gray-200 rounded-lg py-1 pl-6 pr-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer"
+            >
+              {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{toPersian(n)}</option>)}
+            </select>
+            <FiChevronDown className="absolute left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
+          </div>
+        </div>
+      </div>
+
+      {/* Right: page buttons */}
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => onPageChange(1)}
+          disabled={page === 1}
+          className={page === 1 ? btnDisabled + " " + btnBase : btnIdle + " " + btnBase}
+          aria-label="اول"
+        >
+          <FiChevronsRight size={13} />
+        </button>
+        <button
+          onClick={() => onPageChange(page - 1)}
+          disabled={page === 1}
+          className={page === 1 ? btnDisabled + " " + btnBase : btnIdle + " " + btnBase}
+          aria-label="قبلی"
+        >
+          <FiChevronRight size={13} />
+        </button>
+
+        {pages.map((p, i) =>
+          p === "…" ? (
+            <span key={`e${i}`} className="w-8 text-center text-gray-400 text-xs">…</span>
+          ) : (
+            <button
+              key={p}
+              onClick={() => onPageChange(p)}
+              className={`${btnBase} ${p === page ? btnActive : btnIdle}`}
+            >
+              {toPersian(p)}
+            </button>
+          )
+        )}
+
+        <button
+          onClick={() => onPageChange(page + 1)}
+          disabled={page === totalPages}
+          className={page === totalPages ? btnDisabled + " " + btnBase : btnIdle + " " + btnBase}
+          aria-label="بعدی"
+        >
+          <FiChevronLeft size={13} />
+        </button>
+        <button
+          onClick={() => onPageChange(totalPages)}
+          disabled={page === totalPages}
+          className={page === totalPages ? btnDisabled + " " + btnBase : btnIdle + " " + btnBase}
+          aria-label="آخر"
+        >
+          <FiChevronsLeft size={13} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Detail table inside modal (uses live API data) ───────────────────────────
+
+function DetailTable({ work, benefits, deductions, totalBenefits, totalDeductions }) {
+  const maxRows = Math.max(work.length, benefits.length, deductions.length);
+  const rows = Array.from({ length: maxRows }, (_, i) => ({
+    w: work[i]       ?? { label: "", value: "" },
+    b: benefits[i]   ?? { label: "", value: "" },
+    d: deductions[i] ?? { label: "", value: "" },
+  }));
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-gray-300 mb-5">
+      <table className="w-full text-xs" style={{ direction: "rtl", borderCollapse: "collapse" }}>
+        <thead>
+          <tr className="bg-gray-100">
+            <th colSpan={2} className="border border-gray-300 px-3 py-2.5 text-center text-blue-700 font-bold">کارکرد</th>
+            <th colSpan={2} className="border border-gray-300 px-3 py-2.5 text-center text-green-700 font-bold">مزایا</th>
+            <th colSpan={2} className="border border-gray-300 px-3 py-2.5 text-center text-red-700 font-bold">کسور</th>
+          </tr>
+          <tr className="bg-gray-50 text-gray-600">
+            {["عنوان","مقدار","عنوان","مقدار (ریال)","عنوان","مقدار (ریال)"].map((h, i) => (
+              <th key={i} className="border border-gray-300 px-3 py-2 text-right font-semibold">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ w, b, d }, i) => (
+            <tr key={i} className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+              <td className="border border-gray-300 px-3 py-2.5 text-blue-700">{w.label}</td>
+              <td className="border border-gray-300 px-3 py-2.5 text-blue-700 font-medium">{w.value}</td>
+              <td className="border border-gray-300 px-3 py-2.5 text-gray-800">{b.label}</td>
+              <td className="border border-gray-300 px-3 py-2.5 text-green-700 font-semibold">{b.value}</td>
+              <td className="border border-gray-300 px-3 py-2.5 text-gray-800">{d.label}</td>
+              <td className="border border-gray-300 px-3 py-2.5 text-red-600 font-semibold">{d.value}</td>
+            </tr>
+          ))}
+          <tr className="bg-blue-50 font-bold">
+            <td className="border border-gray-300 px-3 py-3 text-blue-800">جمع کارکرد</td>
+            <td className="border border-gray-300 px-3 py-3 text-blue-800">—</td>
+            <td className="border border-gray-300 px-3 py-3 text-gray-800">جمع مزایا</td>
+            <td className="border border-gray-300 px-3 py-3 text-green-700 text-sm">{totalBenefits}</td>
+            <td className="border border-gray-300 px-3 py-3 text-gray-800">جمع کسورات</td>
+            <td className="border border-gray-300 px-3 py-3 text-red-700 text-sm">{totalDeductions}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+
+function PayslipModal({ payslip, employee, onClose }) {
+  const { benefits, deductions, work, totalBenefits, totalDeductions, net } = payslip.detail;
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ fontFamily: "Vazirmatn, Vazir, sans-serif" }}>
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ width: "min(900px, 100%)", maxHeight: "90vh" }} dir="rtl">
+
+        {/* Header */}
+        <div className="flex items-center gap-3 px-5 py-4 bg-gradient-to-l from-blue-600 to-blue-500 text-white flex-shrink-0">
+          <FiFileText size={22} />
+          <h2 className="flex-1 text-base font-bold">فیش حقوقی {payslip.month} {payslip.year}</h2>
+          <span className="text-xs text-blue-200">شماره فیش: {toPersian(payslip.id)}</span>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors" aria-label="بستن">
+            <FiX size={18} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 p-5">
+          {/* Employee info */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-blue-50 border border-blue-100 rounded-xl p-4 mb-5">
+            {[
+              { label: "نام و نام خانوادگی", value: employee.name },
+              { label: "کد پرسنلی",          value: employee.code },
+              { label: "ماه حقوق",           value: `${payslip.month} ${payslip.year}` },
+              { label: "تاریخ پرداخت",        value: payslip.date },
+            ].map(({ label, value }) => (
+              <div key={label} className="text-right">
+                <p className="text-xs text-gray-500 mb-0.5">{label}</p>
+                <p className="text-sm font-bold text-gray-900">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Detail table — driven entirely by API data */}
+          <DetailTable
+            work={work}
+            benefits={benefits}
+            deductions={deductions}
+            totalBenefits={totalBenefits}
+            totalDeductions={totalDeductions}
+          />
+
+          {/* Summary cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+            <SummaryCard label="جمع مزایا" value={totalBenefits} variant="green" />
+            <SummaryCard label="جمع کسورات" value={totalDeductions} variant="red" />
+            <SummaryCard label="خالص دریافتی" value={net} variant="blue" />
+          </div>
+
+          {/* Payment info */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-gray-50 border border-gray-200 rounded-xl p-4 mb-5">
+            {[
+              { label: "شماره حساب", value: employee.account },
+              { label: "بانک",       value: employee.bank },
+              { label: "شماره بیمه", value: employee.insuranceNo },
+            ].map(({ label, value }) => (
+              <div key={label} className="text-right">
+                <p className="text-xs text-gray-500 mb-0.5">{label}</p>
+                <p className="text-sm font-bold text-gray-900">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3">
+            <button
+              onClick={() => printPayslip(payslip, employee)}
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-sm font-medium transition-colors"
+            >
+              <FiPrinter size={16} />چاپ
+            </button>
+            <button className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors">
+              <FiDownload size={16} />دانلود PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function PayslipPage() {
+  const [activePayslip, setActivePayslip] = useState(null);
+  const [fullname,      setFullname]      = useState("");
+  const [personnelCode, setPersonnelCode] = useState("");
+  const [payslips,      setPayslips]      = useState([]);
+  const [loadingSlips,  setLoadingSlips]  = useState(true);
+  const [slipsError,    setSlipsError]    = useState(null);
+  const [filters,       setFilters]       = useState(DEFAULT_FILTERS);
+  const [page,          setPage]          = useState(1);
+  const [pageSize,      setPageSize]      = useState(10);
+
+  const employee = {
+    ...EMPLOYEE_DEFAULTS,
+    name: fullname      || EMPLOYEE_DEFAULTS.name,
+    code: personnelCode || EMPLOYEE_DEFAULTS.code,
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    const headers = { Authorization: `Bearer ${token}` };
+
+    axios.get("http://192.168.5.95:8080/api/v1/users/me", { headers })
+      .then((res) => {
+        setFullname(`${res.data.firstName} ${res.data.lastName}`);
+        setPersonnelCode(res.data.personnelCode);
+      })
+      .catch((err) => console.error("Failed to fetch user info:", err));
+
+    axios.get("http://192.168.5.95:8080/api/v1/payroll-slips/user", { headers })
+      .then((res) => {
+        setPayslips((res.data ?? []).map(normalizePayslip));
+        setLoadingSlips(false);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch payslips:", err);
+        setSlipsError("دریافت اطلاعات با خطا مواجه شد.");
+        setLoadingSlips(false);
+      });
+  }, []);
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => { setPage(1); }, [filters]);
+
+  const filteredPayslips = useMemo(() => {
+    let list = [...payslips];
+    if (filters.year !== "all")    list = list.filter((p) => p.year === filters.year);
+    if (filters.month !== "all")   list = list.filter((p) => p.monthIndex === parseInt(filters.month));
+    if (filters.minAmount !== "")  list = list.filter((p) => p.netRaw >= parseFloat(filters.minAmount));
+    if (filters.maxAmount !== "")  list = list.filter((p) => p.netRaw <= parseFloat(filters.maxAmount));
+    list.sort((a, b) => {
+      const da = a.yearRaw * 100 + a.monthIndex;
+      const db = b.yearRaw * 100 + b.monthIndex;
+      if (filters.sort === "date_asc")    return da - db;
+      if (filters.sort === "date_desc")   return db - da;
+      if (filters.sort === "amount_asc")  return a.netRaw - b.netRaw;
+      if (filters.sort === "amount_desc") return b.netRaw - a.netRaw;
+      return 0;
+    });
+    return list;
+  }, [payslips, filters]);
+
+  const pagedPayslips = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredPayslips.slice(start, start + pageSize);
+  }, [filteredPayslips, page, pageSize]);
+
+  const latest = useMemo(() =>
+    payslips.length === 0 ? null :
+    payslips.reduce((a, b) => (a.yearRaw * 100 + a.monthIndex) > (b.yearRaw * 100 + b.monthIndex) ? a : b),
+  [payslips]);
+
+  const openModal  = useCallback((p) => setActivePayslip(p), []);
+  const closeModal = useCallback(() => setActivePayslip(null), []);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50" dir="rtl" style={{ fontFamily: "Vazirmatn, Vazir, sans-serif" }}>
+
+      {/* ── Header ── */}
+      <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button onClick={() => history.back()} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 transition-colors">
+              <FiChevronRight size={16} />
+              <span className="hidden sm:inline">بازگشت</span>
+            </button>
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                <FiFileText size={16} className="text-white" />
+              </div>
+              <div>
+                <h1 className="text-sm font-bold text-gray-900 leading-none">فیش حقوقی</h1>
+                <p className="text-xs text-gray-400 hidden sm:block">مشاهده و دانلود</p>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-4 py-6 space-y-4">
+
+        {/* ── Stats ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <StatCard label="آخرین فیش"    value={latest ? `${latest.month} ${latest.year}` : "—"} />
+          <StatCard label="خالص دریافتی" value={latest ? latest.amount : "—"} color="text-green-600" />
+          <StatCard label="تعداد فیش‌ها"  value={loadingSlips ? "..." : toPersian(payslips.length)} color="text-blue-600" />
+          <StatCard label="نتایج فیلتر"  value={loadingSlips ? "..." : toPersian(filteredPayslips.length)} color="text-gray-700" />
+        </div>
+
+        {/* ── Filters ── */}
+        <FilterPanel
+          filters={filters}
+          onChange={setFilters}
+          onReset={() => setFilters(DEFAULT_FILTERS)}
+          total={payslips.length}
+          filtered={filteredPayslips.length}
+        />
+
+        {/* ── Table ── */}
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-100">
+              <thead className="bg-gray-50">
+                <tr>
+                  {["ردیف","ماه","سال","مبلغ (ریال)","تاریخ پرداخت","عملیات"].map((h) => (
+                    <th key={h} className="px-4 py-3 text-right text-xs font-semibold text-gray-500 tracking-wide">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {loadingSlips ? (
+                  <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400">در حال بارگذاری...</td></tr>
+                ) : slipsError ? (
+                  <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-red-500">{slipsError}</td></tr>
+                ) : pagedPayslips.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400">
+                      {payslips.length === 0 ? "فیش حقوقی یافت نشد." : "هیچ فیشی با این فیلترها پیدا نشد."}
+                    </td>
+                  </tr>
+                ) : (
+                  pagedPayslips.map((p, idx) => (
+                    <tr key={p.id} className="hover:bg-blue-50/40 transition-colors">
+                      <td className="px-4 py-3 text-xs text-gray-500">{toPersian((page - 1) * pageSize + idx + 1)}</td>
+                      <td className="px-4 py-3 text-xs font-medium text-gray-900">{p.month}</td>
+                      <td className="px-4 py-3 text-xs text-gray-700">{p.year}</td>
+                      <td className="px-4 py-3 text-xs font-semibold text-gray-900">{p.amount}</td>
+                      <td className="px-4 py-3 text-xs text-gray-500">{p.date}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <button onClick={() => openModal(p)} className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs font-medium transition-colors">
+                            <FiEye size={13} />
+                            <span className="hidden sm:inline">مشاهده</span>
+                          </button>
+                          <button className="flex items-center gap-1 text-emerald-600 hover:text-emerald-800 text-xs font-medium transition-colors">
+                            <FiDownload size={13} />
+                            <span className="hidden sm:inline">PDF</span>
+                          </button>
+                          <button onClick={() => printPayslip(p, employee)} className="text-gray-500 hover:text-gray-800 transition-colors">
+                            <FiPrinter size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* ── Pagination ── */}
+          {!loadingSlips && !slipsError && filteredPayslips.length > 0 && (
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={filteredPayslips.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          )}
+        </div>
+      </main>
+
+      {activePayslip && (
+        <PayslipModal payslip={activePayslip} employee={employee} onClose={closeModal} />
+      )}
+    </div>
+  );
+}
