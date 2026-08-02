@@ -11,6 +11,7 @@ import MainPanel from "./pages/MainPanel";
 import PayslipPage from "./pages/PayslipPage";
 import AdministrativeRules from "./pages/AdministrativeRules";
 import axios from "axios";
+import NotFound from "./pages/NotFound";
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(
@@ -70,6 +71,10 @@ function App() {
                 <AdministrativeRules />
               </PrivateRoute>
             }
+          />
+          <Route
+            path="/"
+            element={<NotFound/>}
           />
         </Routes>
       </Router>
