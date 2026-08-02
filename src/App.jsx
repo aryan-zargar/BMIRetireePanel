@@ -73,7 +73,7 @@ function App() {
             }
           />
           <Route
-            path="/"
+            path="*"
             element={<NotFound/>}
           />
         </Routes>
