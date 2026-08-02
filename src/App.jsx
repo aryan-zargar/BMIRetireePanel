@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import './App.css'
 import {
   BrowserRouter as Router,
   Routes,
@@ -42,35 +43,37 @@ function App() {
   }, []);
 
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<Login setIsLoggedIn={setIsLoggedIn} />} />
-        <Route
-          path="/panel"
-          element={
-            <PrivateRoute>
-              <MainPanel setIsLoggedIn={setIsLoggedIn} />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/payslip"
-          element={
-            <PrivateRoute>
-              <PayslipPage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/administrative-rules"
-          element={
-            <PrivateRoute>
-              <AdministrativeRules />
-            </PrivateRoute>
-          }
-        />
-      </Routes>
-    </Router>
+    <div style={{fontFamily:"Rubik"}} >
+      <Router >
+        <Routes>
+          <Route path="/" element={<Login setIsLoggedIn={setIsLoggedIn} />} />
+          <Route
+            path="/panel"
+            element={
+              <PrivateRoute>
+                <MainPanel setIsLoggedIn={setIsLoggedIn} />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/payslip"
+            element={
+              <PrivateRoute>
+                <PayslipPage />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/administrative-rules"
+            element={
+              <PrivateRoute>
+                <AdministrativeRules />
+              </PrivateRoute>
+            }
+          />
+        </Routes>
+      </Router>
+    </div>
   );
 }
 
