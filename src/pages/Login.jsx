@@ -15,7 +15,7 @@ import {
   FiMessageCircle,
   FiHelpCircle,
 } from "react-icons/fi";
-
+import { baseURI } from "../settings/settings";
 const showLoginError = (errText) => {
   Swal.fire({
     toast: true,
@@ -50,7 +50,7 @@ const Login = ({ setIsLoggedIn }) => {
     try {
       console.log("hello");
       await axios
-        .post("http://192.168.5.95:8080/api/v1/auth/login", {
+        .post(`${baseURI}/api/v1/auth/login`, {
           userName: username,
           password: password,
         },{

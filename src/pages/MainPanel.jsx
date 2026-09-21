@@ -33,6 +33,7 @@ import {
   IconButton,
 } from "@mui/joy";
 import axios from "axios";
+import { baseURI } from "../settings/settings";
 
 const MainPanel = ({ setIsLoggedIn }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -143,7 +144,7 @@ const MainPanel = ({ setIsLoggedIn }) => {
   };
 
   function get_user_data(token) {
-    axios.get("http://192.168.5.95:8080/api/v1/users/me", {
+    axios.get(`${baseURI}/api/v1/users/me`, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",

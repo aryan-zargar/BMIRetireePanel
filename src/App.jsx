@@ -12,7 +12,7 @@ import PayslipPage from "./pages/PayslipPage";
 import AdministrativeRules from "./pages/AdministrativeRules";
 import axios from "axios";
 import NotFound from "./pages/NotFound";
-
+import { baseURI } from "./settings/settings";
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(
     localStorage.getItem("token") ? true : false,
@@ -24,7 +24,7 @@ function App() {
 
   useEffect(() => {
     axios
-      .get("http://192.168.5.95:8080/api/v1/payroll-slips/user", {
+      .get(`${baseURI}/api/v1/payroll-slips/user`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       })
       .catch((error) => {

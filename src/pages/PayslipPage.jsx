@@ -5,6 +5,7 @@ import {
   FiPrinter, FiX, FiFilter, FiRefreshCw, FiChevronDown,
   FiChevronLeft, FiChevronsLeft, FiChevronsRight,
 } from "react-icons/fi";
+import { baseURI } from "../settings/settings";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -593,14 +594,14 @@ export default function PayslipPage() {
     if (!token) return;
     const headers = { Authorization: `Bearer ${token}` };
 
-    axios.get("http://192.168.5.95:8080/api/v1/users/me", { headers })
+    axios.get(`${baseURI}/api/v1/users/me`, { headers })
       .then((res) => {
         setFullname(`${res.data.firstName} ${res.data.lastName}`);
         setPersonnelCode(res.data.personnelCode);
       })
       .catch((err) => console.error("Failed to fetch user info:", err));
 
-    axios.get("http://192.168.5.95:8080/api/v1/payroll-slips/user", { headers })
+    axios.get(`${baseURI}/api/v1/payroll-slips/user`, { headers })
       .then((res) => {
         setPayslips((res.data ?? []).map(normalizePayslip));
         setLoadingSlips(false);

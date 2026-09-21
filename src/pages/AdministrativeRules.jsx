@@ -7,7 +7,7 @@ import {
   FiChevronLeft, FiChevronsLeft, FiChevronsRight,
   FiFileText, FiUser, FiCalendar, FiDollarSign, FiPrinter,
 } from "react-icons/fi";
-
+import { baseURI } from "../settings/settings";
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PD = "۰۱۲۳۴۵۶۷۸۹";
@@ -493,7 +493,7 @@ export default function AdministrativeRules() {
 
     // The API returns either an array or a single object — handle both
     axios
-      .get("http://192.168.5.95:8080/api/v1/salary-decrees/user", {
+      .get(`${baseURI}/api/v1/salary-decrees/user`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
