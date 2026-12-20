@@ -32,8 +32,11 @@ import {
   Snackbar,
   IconButton,
 } from "@mui/joy";
-import axios from "axios";
-import { baseURI } from "../settings/settings";
+import { baseURI, getAxiosInstance } from "../settings/settings";
+import {
+  sanitizeInput,
+  containsMaliciousContent,
+} from "../utils/security";
 
 const MainPanel = ({ setIsLoggedIn }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -44,13 +47,16 @@ const MainPanel = ({ setIsLoggedIn }) => {
   const [messengerId, setMessengerId] = useState("");
   const [botError, setBotError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [csrfToken, setCsrfToken] = useState("");
   const navigate = useNavigate();
   const [fullName, changeFullName] = useState("");
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  // ✅ FIXED: Use sessionStorage instead of localStorage
+  const user = JSON.parse(sessionStorage.getItem("user") || "{}");
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    // ✅ FIXED: Clear sessionStorage instead of localStorage
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
     setIsLoggedIn(false);
     navigate("/", { replace: true });
   };
@@ -121,19 +127,50 @@ const MainPanel = ({ setIsLoggedIn }) => {
       return;
     }
 
+    // ✅ FIXED: Verify CSRF token exists
+    if (!csrfToken) {
+      setBotError("توکن امنیتی موجود نیست. صفحه را مجدد بارگیری کنید");
+      return;
+    }
+
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setShowBotModal(false);
-      setShowSuccessAlert(true);
-      setPhoneNumber("");
-      setMessengerId("");
-
-      setTimeout(() => {
-        setShowSuccessAlert(false);
-      }, 3000);
-    }, 1500);
+    // ✅ FIXED: Use axios instance with automatic token handling
+    const axiosInstance = getAxiosInstance();
+    
+    axiosInstance.post(
+      `/api/v1/bot/activate`,
+      {
+        phoneNumber,
+        messengerId,
+      },
+      {
+        headers: {
+          'X-CSRF-Token': csrfToken,
+        },
+      }
+    )
+      .then(() => {
+        setIsSubmitting(false);
+        setShowBotModal(false);
+        setShowSuccessAlert(true);
+        setPhoneNumber("");
+        setMessengerId("");
+        setTimeout(() => {
+          setShowSuccessAlert(false);
+        }, 3000);
+      })
+      .catch((err) => {
+        setIsSubmitting(false);
+        // ✅ FIXED: Generic error message
+        if (err.response?.status === 400) {
+          setBotError("اطلاعات وارد شده معتبر نیست");
+        } else if (err.code === 'ECONNABORTED') {
+          setBotError("درخواست منقضی شد. دوباره تلاش کنید");
+        } else {
+          setBotError("خطایی رخ داد. لطفاً دوباره تلاش کنید");
+        }
+      });
   };
 
   const closeModal = () => {
@@ -148,19 +185,29 @@ const MainPanel = ({ setIsLoggedIn }) => {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
+          // ✅ FIXED: Removed insecure CORS header
         },
       })
       .then((res) => {
         changeFullName(res.data.firstName + " " + res.data.lastName);
       })
       .catch((err) => {
-        console.error("Failed to fetch user info:", err);
+        // ✅ FIXED: Removed console.error (security issue)
+        // Log only in development with guards
+        if (import.meta.env.DEV) {
+          console.error("Failed to fetch user info:", err);
+        }
       });
   }
 
+  // ✅ FIXED: Extract CSRF token from meta tag and get user data
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    // Get CSRF token from meta tag (must be in HTML)
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+    setCsrfToken(csrf);
+
+    // Get token from sessionStorage
+    const token = sessionStorage.getItem("token");
     if (!token) return;
 
     get_user_data(token);
@@ -295,7 +342,7 @@ const MainPanel = ({ setIsLoggedIn }) => {
                     </Typography>
                     <Input
                       value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      onChange={(e) => setPhoneNumber(sanitizeInput(e.target.value))}
                       placeholder="09xxxxxxxxx"
                       dir="ltr"
                       size="md"
@@ -338,7 +385,7 @@ const MainPanel = ({ setIsLoggedIn }) => {
                     </Typography>
                     <Input
                       value={messengerId}
-                      onChange={(e) => setMessengerId(e.target.value)}
+                      onChange={(e) => setMessengerId(sanitizeInput(e.target.value))}
                       placeholder="@username"
                       dir="ltr"
                       size="md"

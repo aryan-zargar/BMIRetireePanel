@@ -5,7 +5,7 @@ import {
   FiPrinter, FiX, FiFilter, FiRefreshCw, FiChevronDown,
   FiChevronLeft, FiChevronsLeft, FiChevronsRight,
 } from "react-icons/fi";
-import { baseURI } from "../settings/settings";
+import { baseURI, getAxiosInstance } from "../settings/settings";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -32,6 +32,13 @@ const SORT_OPTIONS = [
   { value: "amount_desc", label: "بیشترین مبلغ" },
   { value: "amount_asc",  label: "کمترین مبلغ" },
 ];
+
+// ✅ SECURITY: Amount validation constraints
+const AMOUNT_VALIDATION = {
+  MIN: 0,
+  MAX: 1000000000, // 1 billion - reasonable upper bound for Iranian salaries
+  STEP: 1000000,   // 1 million rial steps
+};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -71,6 +78,67 @@ function normalizePayslip(raw) {
     // structured detail for the modal
     detail: { benefits, deductions, work, totalBenefits, totalDeductions, net: formatAmount(raw.netPayment) },
   };
+}
+
+// ✅ SECURITY: Input validation for amount filters
+// Validates and sanitizes amount input before filtering
+function validateAmount(value) {
+  // Empty string is valid (means no filter)
+  if (value === "" || value === null) {
+    return { valid: true, error: null, value: "" };
+  }
+
+  // Try to parse
+  const num = parseFloat(value);
+
+  // Check for NaN
+  if (isNaN(num)) {
+    return { valid: false, error: "مقدار معتبری نیست", value };
+  }
+
+  // Check for negative numbers
+  if (num < AMOUNT_VALIDATION.MIN) {
+    return { valid: false, error: "مبلغ نمی‌تواند منفی باشد", value };
+  }
+
+  // Check for unrealistic amounts (upper bound)
+  if (num > AMOUNT_VALIDATION.MAX) {
+    return { 
+      valid: false, 
+      error: `مبلغ نباید بیشتر از ${formatAmount(AMOUNT_VALIDATION.MAX)} باشد`, 
+      value 
+    };
+  }
+
+  // All checks passed
+  return { valid: true, error: null, value: String(num) };
+}
+
+// ✅ SECURITY: Safe filter application with validation
+function applyAmountFilter(list, minAmount, maxAmount) {
+  let filtered = [...list];
+
+  // Validate and apply minAmount filter
+  if (minAmount !== "") {
+    const { valid, value } = validateAmount(minAmount);
+    if (valid) {
+      const min = parseFloat(value);
+      filtered = filtered.filter((p) => p.netRaw >= min);
+    }
+    // If invalid, skip filter (don't break, just ignore)
+  }
+
+  // Validate and apply maxAmount filter
+  if (maxAmount !== "") {
+    const { valid, value } = validateAmount(maxAmount);
+    if (valid) {
+      const max = parseFloat(value);
+      filtered = filtered.filter((p) => p.netRaw <= max);
+    }
+    // If invalid, skip filter (don't break, just ignore)
+  }
+
+  return filtered;
 }
 
 // ─── Print ────────────────────────────────────────────────────────────────────
@@ -197,11 +265,34 @@ function Chip({ label, onRemove }) {
 
 function FilterPanel({ filters, onChange, onReset, total, filtered }) {
   const [open, setOpen] = useState(false);
+  // ✅ SECURITY: Track validation errors for display
+  const [amountErrors, setAmountErrors] = useState({ min: null, max: null });
+
   const activeCount =
     (filters.year !== "all" ? 1 : 0) +
     (filters.month !== "all" ? 1 : 0) +
     (filters.minAmount !== "" || filters.maxAmount !== "" ? 1 : 0);
   const hasActive = activeCount > 0 || filters.sort !== "date_desc";
+
+  // ✅ SECURITY: Handle min amount change with validation
+  const handleMinAmountChange = (value) => {
+    const validation = validateAmount(value);
+    setAmountErrors(prev => ({ ...prev, min: validation.error }));
+    
+    if (validation.valid || value === "") {
+      onChange({ ...filters, minAmount: value });
+    }
+  };
+
+  // ✅ SECURITY: Handle max amount change with validation
+  const handleMaxAmountChange = (value) => {
+    const validation = validateAmount(value);
+    setAmountErrors(prev => ({ ...prev, max: validation.error }));
+    
+    if (validation.valid || value === "") {
+      onChange({ ...filters, maxAmount: value });
+    }
+  };
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -283,23 +374,45 @@ function FilterPanel({ filters, onChange, onReset, total, filtered }) {
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1.5">حداقل مبلغ (ریال)</label>
             <input
-              type="number" placeholder="مثلاً 10000000"
+              type="number"
+              placeholder="مثلاً 10000000"
               value={filters.minAmount}
-              onChange={(e) => onChange({ ...filters, minAmount: e.target.value })}
-              className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
+              onChange={(e) => handleMinAmountChange(e.target.value)}
+              min={AMOUNT_VALIDATION.MIN}
+              max={AMOUNT_VALIDATION.MAX}
+              step={AMOUNT_VALIDATION.STEP}
+              className={`w-full bg-white border rounded-lg py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400 ${
+                amountErrors.min ? "border-red-400" : "border-gray-200"
+              }`}
               dir="ltr"
+              aria-invalid={!!amountErrors.min}
+              aria-describedby={amountErrors.min ? "min-error" : undefined}
             />
+            {amountErrors.min && (
+              <p id="min-error" className="text-xs text-red-500 mt-1">{amountErrors.min}</p>
+            )}
           </div>
 
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1.5">حداکثر مبلغ (ریال)</label>
             <input
-              type="number" placeholder="مثلاً 50000000"
+              type="number"
+              placeholder="مثلاً 50000000"
               value={filters.maxAmount}
-              onChange={(e) => onChange({ ...filters, maxAmount: e.target.value })}
-              className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"
+              onChange={(e) => handleMaxAmountChange(e.target.value)}
+              min={AMOUNT_VALIDATION.MIN}
+              max={AMOUNT_VALIDATION.MAX}
+              step={AMOUNT_VALIDATION.STEP}
+              className={`w-full bg-white border rounded-lg py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400 ${
+                amountErrors.max ? "border-red-400" : "border-gray-200"
+              }`}
               dir="ltr"
+              aria-invalid={!!amountErrors.max}
+              aria-describedby={amountErrors.max ? "max-error" : undefined}
             />
+            {amountErrors.max && (
+              <p id="max-error" className="text-xs text-red-500 mt-1">{amountErrors.max}</p>
+            )}
           </div>
         </div>
       )}
@@ -590,24 +703,35 @@ export default function PayslipPage() {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    // ✅ SECURITY: Use sessionStorage instead of localStorage
+    const token = sessionStorage.getItem("temp_auth_token");
     if (!token) return;
-    const headers = { Authorization: `Bearer ${token}` };
+    
+    // ✅ SECURITY: Use secure axios instance with interceptors
+    const axiosInstance = getAxiosInstance();
 
-    axios.get(`${baseURI}/api/v1/users/me`, { headers })
+    axiosInstance.get(`${baseURI}/api/v1/users/me`)
       .then((res) => {
         setFullname(`${res.data.firstName} ${res.data.lastName}`);
         setPersonnelCode(res.data.personnelCode);
       })
-      .catch((err) => console.error("Failed to fetch user info:", err));
+      .catch((err) => {
+        // ✅ SECURITY: Don't log full error objects, just error message
+        if (process.env.VITE_DEBUG_MODE === 'true') {
+          console.error("Failed to fetch user info");
+        }
+      });
 
-    axios.get(`${baseURI}/api/v1/payroll-slips/user`, { headers })
+    axiosInstance.get(`${baseURI}/api/v1/payroll-slips/user`)
       .then((res) => {
         setPayslips((res.data ?? []).map(normalizePayslip));
         setLoadingSlips(false);
       })
       .catch((err) => {
-        console.error("Failed to fetch payslips:", err);
+        // ✅ SECURITY: Generic error message, no API details
+        if (process.env.VITE_DEBUG_MODE === 'true') {
+          console.error("Failed to fetch payslips");
+        }
         setSlipsError("دریافت اطلاعات با خطا مواجه شد.");
         setLoadingSlips(false);
       });
@@ -620,8 +744,10 @@ export default function PayslipPage() {
     let list = [...payslips];
     if (filters.year !== "all")    list = list.filter((p) => p.year === filters.year);
     if (filters.month !== "all")   list = list.filter((p) => p.monthIndex === parseInt(filters.month));
-    if (filters.minAmount !== "")  list = list.filter((p) => p.netRaw >= parseFloat(filters.minAmount));
-    if (filters.maxAmount !== "")  list = list.filter((p) => p.netRaw <= parseFloat(filters.maxAmount));
+    
+    // ✅ SECURITY: Use safe filter function with validation
+    list = applyAmountFilter(list, filters.minAmount, filters.maxAmount);
+    
     list.sort((a, b) => {
       const da = a.yearRaw * 100 + a.monthIndex;
       const db = b.yearRaw * 100 + b.monthIndex;
@@ -668,7 +794,6 @@ export default function PayslipPage() {
               </div>
             </div>
           </div>
-          
         </div>
       </header>
 

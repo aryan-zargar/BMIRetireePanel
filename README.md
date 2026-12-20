@@ -17,7 +17,7 @@
 ```bash
 git clone https://github.com/aryan-zargar/BMIRetireePanel.git
 cd BMIRetireePanel
-npm install
+npm  install
 # یا اگر از Yarn استفاده می‌کنید:
 # yarn install
 npm run dev

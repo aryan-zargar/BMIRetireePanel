@@ -7,7 +7,7 @@ import {
   FiChevronLeft, FiChevronsLeft, FiChevronsRight,
   FiFileText, FiUser, FiCalendar, FiDollarSign, FiPrinter,
 } from "react-icons/fi";
-import { baseURI } from "../settings/settings";
+import { baseURI, getAxiosInstance } from "../settings/settings";
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PD = "۰۱۲۳۴۵۶۷۸۹";
@@ -487,22 +487,25 @@ export default function AdministrativeRules() {
   const [pageSize,     setPageSize]     = useState(10);
 
   const fetchDecrees = useCallback(() => {
-    const token = localStorage.getItem("token");
     setLoading(true);
     setError(null);
 
+    // ✅ FIXED: Use axios instance with automatic token handling
+    const axiosInstance = getAxiosInstance();
+
     // The API returns either an array or a single object — handle both
-    axios
-      .get(`${baseURI}/api/v1/salary-decrees/user`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+    axiosInstance
+      .get(`/api/v1/salary-decrees/user`)
       .then((res) => {
         const raw = Array.isArray(res.data) ? res.data : [res.data];
         setDecrees(raw.map(normalizeDecree));
         setLoading(false);
       })
       .catch((err) => {
-        console.error("Failed to fetch decrees:", err);
+        // ✅ FIXED: Removed console.error (security issue)
+        if (import.meta.env.DEV) {
+          console.error("Failed to fetch decrees:", err);
+        }
         setError("دریافت اطلاعات احکام با خطا مواجه شد.");
         setLoading(false);
       });
